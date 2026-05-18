@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Financial Dashboard – Management</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+<style>
+  :root {
+    --bg: #f0f2f5;
+    --card: #ffffff;
+    --primary: #1a73e8;
+    --primary-light: #e8f0fe;
+    --good: #0d904f;
+    --good-bg: #e6f4ea;
+    --warn: #e37400;
+    --warn-bg: #fef7e0;
+    --bad: #d93025;
+    --bad-bg: #fce8e6;
+    --neutral: #5f6368;
+    --border: #dadce0;
+    --text: #202124;
+    --text-secondary: #5f6368;
+    --superset-blue: #20a7c9;
+    --superset-dark: #1b2a4a;
+    --tab-active: #20a7c9;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* Dashboard header */
+  .dash-header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 32px;
+  }
+  .dash-header h1 {
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .dash-header .subtitle {
+    color: var(--text-secondary);
+    font-size: 13px;
+  }
+
+  /* Tabs */
+  .tabs {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    display: flex;
+    gap: 0;
+  }
+  .tab {
+    padding: 12px 20px;
+    font-size: 14px;
+    font-weight: 500;
+    border: none;
+    background: none;
+    cursor: pointer;
+    color: var(--text-secondary);
+    border-bottom: 3px solid transparent;
+    transition: all 0.15s;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active {
+    color: var(--superset-blue);
+    border-bottom-color: var(--superset-blue);
+  }
+  .tab.disabled {
+    color: #bbb;
+    cursor: not-allowed;
+  }
+  .tab.disabled::after {
+    content: 'soon';
+    font-size: 9px;
+    background: var(--border);
+    color: var(--text-secondary);
+    padding: 1px 5px;
+    border-radius: 8px;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+
+  /* Filters bar */
+  .filters {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 32px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .filter-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .filter-group label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .filter-group input, .filter-group select {
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--text);
+    background: #fff;
+    outline: none;
+  }
+  .filter-group input:focus, .filter-group select:focus {
+    border-color: var(--superset-blue);
+    box-shadow: 0 0 0 2px rgba(32,167,201,0.15);
+  }
+  .filter-apply {
+    padding: 7px 16px;
+    background: var(--superset-blue);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .filter-apply:hover { background: #1a94b3; }
+  .filter-note {
+    font-size: 11px;
+    color: #999;
+    font-style: italic;
+    margin-left: 4px;
+  }
+  .kpi-date {
+    font-size: 10px;
+    color: #aaa;
+    margin-top: 3px;
+    font-style: italic;
+  }
+
+  /* KPI summary strip */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    padding: 24px 32px 8px;
+  }
+  .kpi-card {
+    background: var(--card);
+    border-radius: 10px;
+    padding: 16px 18px;
+    border: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 4px;
+  }
+  .kpi-card.good::before { background: var(--good); }
+  .kpi-card.warn::before { background: var(--warn); }
+  .kpi-card.bad::before { background: var(--bad); }
+  .kpi-card .kpi-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+  }
+  .kpi-card .kpi-value {
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+  .kpi-card.good .kpi-value { color: var(--good); }
+  .kpi-card.warn .kpi-value { color: var(--warn); }
+  .kpi-card.bad .kpi-value { color: var(--bad); }
+  .kpi-card .kpi-target {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 4px;
+  }
+  .kpi-card .kpi-status {
+    position: absolute;
+    top: 14px; right: 14px;
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px;
+  }
+  .kpi-card.good .kpi-status { background: var(--good-bg); color: var(--good); }
+  .kpi-card.warn .kpi-status { background: var(--warn-bg); color: var(--warn); }
+  .kpi-card.bad .kpi-status { background: var(--bad-bg); color: var(--bad); }
+
+  /* Chart grid */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+    padding: 20px 32px 32px;
+  }
+  .chart-panel {
+    background: var(--card);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    padding: 20px;
+    position: relative;
+  }
+  .chart-panel.full-width {
+    grid-column: 1 / -1;
+  }
+  .chart-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  .chart-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.3;
+  }
+  .chart-badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 10px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-left: 8px;
+  }
+  .chart-badge.good { background: var(--good-bg); color: var(--good); }
+  .chart-badge.warn { background: var(--warn-bg); color: var(--warn); }
+  .chart-badge.bad { background: var(--bad-bg); color: var(--bad); }
+  .chart-subtitle {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: 16px;
+  }
+  .chart-container {
+    position: relative;
+    height: 240px;
+  }
+  .chart-container.tall {
+    height: 280px;
+  }
+
+  /* Placeholder for future charts */
+  .placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 200px;
+    background: repeating-linear-gradient(
+      45deg,
+      transparent,
+      transparent 10px,
+      rgba(0,0,0,0.015) 10px,
+      rgba(0,0,0,0.015) 20px
+    );
+    border-radius: 8px;
+    border: 2px dashed var(--border);
+    color: var(--text-secondary);
+    font-size: 13px;
+    text-align: center;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .placeholder .icon { font-size: 28px; opacity: 0.4; }
+  .placeholder .label { font-weight: 500; }
+  .placeholder .note { font-size: 11px; opacity: 0.6; }
+
+  .data-source {
+    font-size: 10px;
+    color: #aaa;
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .data-source .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #ccc;
+    display: inline-block;
+  }
+  .data-source .dot.live { background: var(--good); }
+
+  /* Responsive */
+  @media (max-width: 1100px) {
+    .charts-grid { grid-template-columns: 1fr; }
+    .kpi-strip { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+  }
+  @media (max-width: 600px) {
+    .kpi-strip, .charts-grid, .filters, .dash-header, .tabs { padding-left: 16px; padding-right: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Dashboard header -->
+<div class="dash-header">
+  <h1>Financial KPI Dashboard</h1>
+  <div class="subtitle">Management overview &middot; Real-time data from Snowflake &amp; Abacum &middot; Last refreshed: 18 May 2026, 09:32</div>
+</div>
+
+<!-- Tabs -->
+<div class="tabs">
+  <button class="tab active" onclick="switchTab(this)">Management</button>
+  <button class="tab disabled">Controlling</button>
+  <button class="tab disabled">Pricing</button>
+</div>
+
+<!-- Filter bar -->
+<div class="filters">
+  <div class="filter-group">
+    <label>Date Range</label>
+    <input type="date" value="2026-05-18">
+    <span style="color:#999">–</span>
+    <input type="date" value="2026-08-16">
+  </div>
+  <div class="filter-group">
+    <label>Granularity</label>
+    <select>
+      <option>Daily</option>
+      <option>Weekly</option>
+      <option selected>Monthly</option>
+    </select>
+  </div>
+  <button class="filter-apply">Apply Filters</button>
+  <span class="filter-note">Filters apply to line charts only. KPI cards use their own default date ranges.</span>
+</div>
+
+<!-- KPI summary cards -->
+<div class="kpi-strip">
+  <div class="kpi-card good">
+    <div class="kpi-status">&#10003;</div>
+    <div class="kpi-label">Cash / Avg Revenue</div>
+    <div class="kpi-value">18.3%</div>
+    <div class="kpi-target">Target: &ge; 15%</div>
+    <div class="kpi-date">Default: Today + 90 days forecast</div>
+  </div>
+  <div class="kpi-card good">
+    <div class="kpi-status">&#10003;</div>
+    <div class="kpi-label">Cash vs Forecast Dev.</div>
+    <div class="kpi-value">+4.2%</div>
+    <div class="kpi-target">Target: &le; &plusmn;10%</div>
+    <div class="kpi-date">Default: Last 28 days</div>
+  </div>
+  <div class="kpi-card bad">
+    <div class="kpi-status">&#10007;</div>
+    <div class="kpi-label">Cash / Turnover</div>
+    <div class="kpi-value">14.1%</div>
+    <div class="kpi-target">Target: &ge; 17%</div>
+    <div class="kpi-date">Default: Following 12 months</div>
+  </div>
+  <div class="kpi-card warn">
+    <div class="kpi-status">!</div>
+    <div class="kpi-label">Equity Ratio</div>
+    <div class="kpi-value">21.0%</div>
+    <div class="kpi-target">Target: &ge; 20%</div>
+    <div class="kpi-date">Default: Last 12 months</div>
+  </div>
+  <div class="kpi-card good">
+    <div class="kpi-status">&#10003;</div>
+    <div class="kpi-label">EBITDA Margin Dev.</div>
+    <div class="kpi-value">0.6 pp</div>
+    <div class="kpi-target">Target: &le; 1 pp</div>
+    <div class="kpi-date">Default: Last 12 months</div>
+  </div>
+  <div class="kpi-card good">
+    <div class="kpi-status">&#10003;</div>
+    <div class="kpi-label">Liquidity Ratio</div>
+    <div class="kpi-value">1.12</div>
+    <div class="kpi-target">Target: &ge; 0.80</div>
+    <div class="kpi-date">Default: Monthly</div>
+  </div>
+</div>
+
+<!-- Charts grid -->
+<div class="charts-grid">
+
+  <!-- 1. Daily Cash Status + FRC 90 days -->
+  <div class="chart-panel full-width">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">Daily Cash Status &amp; FRC – Cash / Avg Weekly Revenue</div>
+        <div class="chart-subtitle">Today + 90-day forecast &middot; Target: &ge; 15% of average weekly sales &middot; Avg revenue = mean of prev. 2 weeks &amp; next 2 weeks (forecast)</div>
+      </div>
+      <span class="chart-badge good">Above Target</span>
+    </div>
+    <div class="chart-container tall">
+      <canvas id="chartCashFRC"></canvas>
+    </div>
+    <div class="data-source"><span class="dot live"></span> Snowflake &middot; FRC forecast</div>
+  </div>
+
+  <!-- 2. Deviation avg cash vs forecast -->
+  <div class="chart-panel">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">Cash Deviation: Actual vs Forecast</div>
+        <div class="chart-subtitle">Last 28 days &middot; Target: within &plusmn;10%</div>
+      </div>
+      <span class="chart-badge good">Within Range</span>
+    </div>
+    <div class="chart-container">
+      <canvas id="chartCashDev"></canvas>
+    </div>
+    <div class="data-source"><span class="dot live"></span> Snowflake</div>
+  </div>
+
+  <!-- 3. Cash by Month – Cash/Turnover -->
+  <div class="chart-panel">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">Cash / Turnover Ratio – 12-Month Forecast</div>
+        <div class="chart-subtitle">Following 12 months &middot; Target: &ge; 17%</div>
+      </div>
+      <span class="chart-badge bad">Below Target</span>
+    </div>
+    <div class="chart-container">
+      <canvas id="chartCashTurnover"></canvas>
+    </div>
+    <div class="data-source"><span class="dot live"></span> Snowflake &amp; Abacum</div>
+  </div>
+
+  <!-- 4. Cash Conversion Cycle -->
+  <div class="chart-panel">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">Cash Conversion Cycle</div>
+        <div class="chart-subtitle">DIO + DSO – DPO &middot; Monthly</div>
+      </div>
+      <span class="chart-badge warn">Pending Data</span>
+    </div>
+    <div class="placeholder">
+      <div class="icon">&#128203;</div>
+      <div class="label">Data migration in progress</div>
+      <div class="note">Currently in spreadsheets &middot; FRC will be built in Abacum</div>
+    </div>
+    <div class="data-source"><span class="dot"></span> Spreadsheets &rarr; Abacum (planned)</div>
+  </div>
+
+  <!-- 5. Inventory Value & Turnover -->
+  <div class="chart-panel">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">Inventory Value &amp; Turnover</div>
+        <div class="chart-subtitle">K2 (Accounting) &amp; Admin (SS) &middot; Monthly</div>
+      </div>
+      <span class="chart-badge warn">Pending Data</span>
+    </div>
+    <div class="placeholder">
+      <div class="icon">&#128230;</div>
+      <div class="label">Awaiting Abacum integration</div>
+      <div class="note">Two types: K2 (accounting) and Admin (SS)</div>
+    </div>
+    <div class="data-source"><span class="dot"></span> Abacum (future)</div>
+  </div>
+
+  <!-- 6. Equity Ratio -->
+  <div class="chart-panel">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">Equity Ratio – Equity / Total Assets</div>
+        <div class="chart-subtitle">Last 12 months &middot; Target: &ge; 20% &middot; Requires balance sheet data</div>
+      </div>
+      <span class="chart-badge warn">Near Threshold</span>
+    </div>
+    <div class="chart-container">
+      <canvas id="chartEquity"></canvas>
+    </div>
+    <div class="data-source"><span class="dot"></span> Abacum (future) &middot; Balance sheet</div>
+  </div>
+
+  <!-- 7. EBITDA Margin Deviation -->
+  <div class="chart-panel">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">EBITDA Margin Deviation: Forecast vs Actual</div>
+        <div class="chart-subtitle">Last 12 months &middot; Target: &le; &plusmn;1 pp</div>
+      </div>
+      <span class="chart-badge good">Within Range</span>
+    </div>
+    <div class="chart-container">
+      <canvas id="chartEBITDA"></canvas>
+    </div>
+    <div class="data-source"><span class="dot live"></span> Abacum</div>
+  </div>
+
+  <!-- 8. Liquidity Ratio -->
+  <div class="chart-panel">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">Current Liquidity Ratio</div>
+        <div class="chart-subtitle">(Current Assets – LT Receivables + Deferred Income) / (Current Liabilities + Deferred Expenses) &middot; Target: &ge; 0.80</div>
+      </div>
+      <span class="chart-badge good">Above Target</span>
+    </div>
+    <div class="placeholder">
+      <div class="icon">&#9878;</div>
+      <div class="label">Awaiting Abacum integration</div>
+      <div class="note">Formula: (Current Assets – LT Receivables + Deferred Income) / (Current Liabilities + Deferred Expenses) &ge; 0.80</div>
+    </div>
+    <div class="data-source"><span class="dot"></span> Abacum (future)</div>
+  </div>
+
+</div>
+
+<script>
+// Shared chart defaults
+Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif";
+Chart.defaults.font.size = 11;
+Chart.defaults.color = '#5f6368';
+
+const GOOD = '#0d904f';
+const WARN = '#e37400';
+const BAD = '#d93025';
+const BLUE = '#20a7c9';
+const BLUE_LIGHT = 'rgba(32,167,201,0.08)';
+
+// Helper: generate date labels
+function dateLabels(startStr, count, stepDays) {
+  const labels = [];
+  const d = new Date(startStr);
+  for (let i = 0; i < count; i++) {
+    labels.push(d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }));
+    d.setDate(d.getDate() + stepDays);
+  }
+  return labels;
+}
+
+function monthLabels(startStr, count) {
+  const labels = [];
+  const d = new Date(startStr);
+  for (let i = 0; i < count; i++) {
+    labels.push(d.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }));
+    d.setMonth(d.getMonth() + 1);
+  }
+  return labels;
+}
+
+// Seeded random for consistent mockup data
+function seededData(count, min, max, seed) {
+  const data = [];
+  let s = seed || 42;
+  for (let i = 0; i < count; i++) {
+    s = (s * 16807 + 7) % 2147483647;
+    data.push(min + (s / 2147483647) * (max - min));
+  }
+  return data;
+}
+
+// Chart color callback: green above target, red below
+function segmentColor(target, above) {
+  return (ctx) => {
+    const v = ctx.p1.parsed.y;
+    if (above) return v >= target ? GOOD : BAD;
+    return v <= target ? GOOD : BAD;
+  };
+}
+
+// ─── Chart 1: Daily Cash Status + FRC ───
+(() => {
+  const labels = dateLabels('2026-05-18', 90, 1);
+  const raw = seededData(90, 11, 25, 101);
+  // Make it trend slightly around 18% with some dips below 15%
+  const data = raw.map((v, i) => {
+    let base = 18 + 4 * Math.sin(i / 15) - 2 * Math.cos(i / 7);
+    if (i > 30 && i < 40) base -= 5; // create a dip below threshold
+    return Math.round((base + (v - 18) * 0.3) * 10) / 10;
+  });
+
+  new Chart(document.getElementById('chartCashFRC'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Cash / Avg Weekly Revenue (%)',
+        data,
+        borderColor: BLUE,
+        backgroundColor: BLUE_LIGHT,
+        borderWidth: 2,
+        pointRadius: 0,
+        pointHitRadius: 8,
+        fill: false,
+        tension: 0.3,
+        segment: {
+          borderColor: (ctx) => ctx.p1.parsed.y >= 15 ? GOOD : BAD,
+        }
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { intersect: false, mode: 'index' },
+      plugins: {
+        legend: { display: false },
+        annotation: {
+          annotations: {
+            threshold: {
+              type: 'line',
+              yMin: 15, yMax: 15,
+              borderColor: BAD,
+              borderWidth: 2,
+              borderDash: [6, 4],
+              label: {
+                display: true,
+                content: 'Min 15%',
+                position: 'start',
+                backgroundColor: 'rgba(217,48,37,0.85)',
+                color: '#fff',
+                font: { size: 10, weight: '600' },
+                padding: { x: 6, y: 3 },
+                borderRadius: 4,
+              }
+            },
+            dangerZone: {
+              type: 'box',
+              yMin: 0, yMax: 15,
+              backgroundColor: 'rgba(217,48,37,0.04)',
+              borderWidth: 0,
+            }
+          }
+        },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => `${ctx.parsed.y.toFixed(1)}%`
+          }
+        }
+      },
+      scales: {
+        y: {
+          min: 5, max: 30,
+          ticks: { callback: v => v + '%' },
+          grid: { color: '#f0f0f0' }
+        },
+        x: {
+          ticks: { maxTicksLimit: 15 },
+          grid: { display: false }
+        }
+      }
+    }
+  });
+})();
+
+// ─── Chart 2: Cash Deviation Actual vs Forecast ───
+(() => {
+  const labels = dateLabels('2026-04-20', 28, 1);
+  const raw = seededData(28, -12, 12, 202);
+  const data = raw.map((v, i) => {
+    let base = 2 * Math.sin(i / 5) + 3 * Math.cos(i / 9);
+    return Math.round((base + (v - 0) * 0.25) * 10) / 10;
+  });
+
+  new Chart(document.getElementById('chartCashDev'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Deviation (%)',
+        data,
+        borderColor: BLUE,
+        borderWidth: 2,
+        pointRadius: 2,
+        pointBackgroundColor: BLUE,
+        fill: false,
+        tension: 0.3,
+        segment: {
+          borderColor: (ctx) => {
+            const v = ctx.p1.parsed.y;
+            return (v >= -10 && v <= 10) ? GOOD : BAD;
+          }
+        }
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { intersect: false, mode: 'index' },
+      plugins: {
+        legend: { display: false },
+        annotation: {
+          annotations: {
+            upper: {
+              type: 'line',
+              yMin: 10, yMax: 10,
+              borderColor: BAD, borderWidth: 2, borderDash: [6, 4],
+              label: {
+                display: true, content: '+10%', position: 'end',
+                backgroundColor: 'rgba(217,48,37,0.85)', color: '#fff',
+                font: { size: 10, weight: '600' }, padding: { x: 6, y: 3 }, borderRadius: 4
+              }
+            },
+            lower: {
+              type: 'line',
+              yMin: -10, yMax: -10,
+              borderColor: BAD, borderWidth: 2, borderDash: [6, 4],
+              label: {
+                display: true, content: '-10%', position: 'end',
+                backgroundColor: 'rgba(217,48,37,0.85)', color: '#fff',
+                font: { size: 10, weight: '600' }, padding: { x: 6, y: 3 }, borderRadius: 4
+              }
+            },
+            safeZone: {
+              type: 'box',
+              yMin: -10, yMax: 10,
+              backgroundColor: 'rgba(13,144,79,0.04)',
+              borderWidth: 0,
+            }
+          }
+        },
+        tooltip: {
+          callbacks: { label: ctx => `${ctx.parsed.y > 0 ? '+' : ''}${ctx.parsed.y.toFixed(1)}%` }
+        }
+      },
+      scales: {
+        y: {
+          min: -18, max: 18,
+          ticks: { callback: v => (v > 0 ? '+' : '') + v + '%' },
+          grid: { color: '#f0f0f0' }
+        },
+        x: {
+          ticks: { maxTicksLimit: 10 },
+          grid: { display: false }
+        }
+      }
+    }
+  });
+})();
+
+// ─── Chart 3: Cash/Turnover 12-Month Forecast ───
+(() => {
+  const labels = monthLabels('2026-06-01', 12);
+  const data = [16.2, 15.8, 14.1, 15.5, 16.8, 17.2, 18.1, 17.5, 16.9, 17.8, 18.4, 19.1];
+
+  new Chart(document.getElementById('chartCashTurnover'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Cash / Turnover (%)',
+        data,
+        borderColor: BLUE,
+        borderWidth: 2.5,
+        pointRadius: 4,
+        pointBackgroundColor: data.map(v => v >= 17 ? GOOD : BAD),
+        pointBorderColor: data.map(v => v >= 17 ? GOOD : BAD),
+        fill: false,
+        tension: 0.3,
+        segment: {
+          borderColor: (ctx) => ctx.p1.parsed.y >= 17 ? GOOD : BAD,
+        }
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { intersect: false, mode: 'index' },
+      plugins: {
+        legend: { display: false },
+        annotation: {
+          annotations: {
+            threshold: {
+              type: 'line',
+              yMin: 17, yMax: 17,
+              borderColor: BAD, borderWidth: 2, borderDash: [6, 4],
+              label: {
+                display: true, content: 'Min 17%', position: 'start',
+                backgroundColor: 'rgba(217,48,37,0.85)', color: '#fff',
+                font: { size: 10, weight: '600' }, padding: { x: 6, y: 3 }, borderRadius: 4
+              }
+            },
+            dangerZone: {
+              type: 'box',
+              yMin: 0, yMax: 17,
+              backgroundColor: 'rgba(217,48,37,0.04)',
+              borderWidth: 0,
+            }
+          }
+        },
+        tooltip: {
+          callbacks: { label: ctx => `${ctx.parsed.y.toFixed(1)}%` }
+        }
+      },
+      scales: {
+        y: {
+          min: 10, max: 24,
+          ticks: { callback: v => v + '%' },
+          grid: { color: '#f0f0f0' }
+        },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+})();
+
+// ─── Chart 6: Equity Ratio ───
+(() => {
+  const labels = monthLabels('2025-06-01', 12);
+  const data = [22.1, 21.5, 20.8, 19.5, 19.2, 20.1, 20.9, 21.4, 20.3, 19.8, 21.0, 21.7];
+
+  new Chart(document.getElementById('chartEquity'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Equity Ratio (%)',
+        data,
+        borderColor: BLUE,
+        borderWidth: 2.5,
+        pointRadius: 4,
+        pointBackgroundColor: data.map(v => v >= 20 ? GOOD : BAD),
+        pointBorderColor: data.map(v => v >= 20 ? GOOD : BAD),
+        fill: false,
+        tension: 0.3,
+        segment: {
+          borderColor: (ctx) => ctx.p1.parsed.y >= 20 ? GOOD : BAD,
+        }
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { intersect: false, mode: 'index' },
+      plugins: {
+        legend: { display: false },
+        annotation: {
+          annotations: {
+            threshold: {
+              type: 'line',
+              yMin: 20, yMax: 20,
+              borderColor: BAD, borderWidth: 2, borderDash: [6, 4],
+              label: {
+                display: true, content: 'Min 20%', position: 'start',
+                backgroundColor: 'rgba(217,48,37,0.85)', color: '#fff',
+                font: { size: 10, weight: '600' }, padding: { x: 6, y: 3 }, borderRadius: 4
+              }
+            },
+            dangerZone: {
+              type: 'box',
+              yMin: 0, yMax: 20,
+              backgroundColor: 'rgba(217,48,37,0.04)',
+              borderWidth: 0,
+            }
+          }
+        },
+        tooltip: {
+          callbacks: { label: ctx => `${ctx.parsed.y.toFixed(1)}%` }
+        }
+      },
+      scales: {
+        y: {
+          min: 15, max: 28,
+          ticks: { callback: v => v + '%' },
+          grid: { color: '#f0f0f0' }
+        },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+})();
+
+// ─── Chart 7: EBITDA Margin Deviation ───
+(() => {
+  const labels = monthLabels('2025-06-01', 12);
+  const data = [0.3, -0.5, 0.8, -0.2, 1.2, 0.6, -0.9, 0.4, -0.3, 0.7, -0.6, 0.5];
+
+  new Chart(document.getElementById('chartEBITDA'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'EBITDA Margin Deviation (pp)',
+        data,
+        borderColor: BLUE,
+        borderWidth: 2.5,
+        pointRadius: 4,
+        pointBackgroundColor: data.map(v => Math.abs(v) <= 1 ? GOOD : BAD),
+        pointBorderColor: data.map(v => Math.abs(v) <= 1 ? GOOD : BAD),
+        fill: false,
+        tension: 0.3,
+        segment: {
+          borderColor: (ctx) => {
+            const v = ctx.p1.parsed.y;
+            return (v >= -1 && v <= 1) ? GOOD : BAD;
+          }
+        }
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { intersect: false, mode: 'index' },
+      plugins: {
+        legend: { display: false },
+        annotation: {
+          annotations: {
+            upper: {
+              type: 'line',
+              yMin: 1, yMax: 1,
+              borderColor: BAD, borderWidth: 2, borderDash: [6, 4],
+              label: {
+                display: true, content: '+1 pp', position: 'end',
+                backgroundColor: 'rgba(217,48,37,0.85)', color: '#fff',
+                font: { size: 10, weight: '600' }, padding: { x: 6, y: 3 }, borderRadius: 4
+              }
+            },
+            lower: {
+              type: 'line',
+              yMin: -1, yMax: -1,
+              borderColor: BAD, borderWidth: 2, borderDash: [6, 4],
+              label: {
+                display: true, content: '-1 pp', position: 'end',
+                backgroundColor: 'rgba(217,48,37,0.85)', color: '#fff',
+                font: { size: 10, weight: '600' }, padding: { x: 6, y: 3 }, borderRadius: 4
+              }
+            },
+            safeZone: {
+              type: 'box',
+              yMin: -1, yMax: 1,
+              backgroundColor: 'rgba(13,144,79,0.04)',
+              borderWidth: 0,
+            }
+          }
+        },
+        tooltip: {
+          callbacks: { label: ctx => `${ctx.parsed.y > 0 ? '+' : ''}${ctx.parsed.y.toFixed(1)} pp` }
+        }
+      },
+      scales: {
+        y: {
+          min: -2, max: 2,
+          ticks: { callback: v => (v > 0 ? '+' : '') + v + ' pp' },
+          grid: { color: '#f0f0f0' }
+        },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
